@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Area, Bar, BarChart, Cell, ComposedChart, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
 import { formatCents } from "@/lib/money";
 import { shortMonthLabel } from "@/lib/matrix";
-import { toComeUntil, type RunwayPoint } from "@/lib/reserve-runway";
+import { barAxis, toComeUntil, type RunwayPoint } from "@/lib/reserve-runway";
 import { cn } from "@/lib/utils";
 import { Money } from "@/components/Money";
 import { SERIES, TICK, TooltipBox, compactBRL } from "./theme";
@@ -69,16 +69,20 @@ export function ReserveRunway({
   // O acumulado parte do zero (ou de baixo dele, se a curva ficar negativa):
   // começar o eixo no menor valor exageraria a subida.
   const lineMin = Math.min(0, ...shown.map((p) => p.accumulatedCents));
-  const barMax = Math.max(1, ...shown.map((p) => Math.abs(p.toComeCents)));
+  const bars = barAxis(shown.map((p) => p.toComeCents));
   const short = shown.filter((p) => p.toComeCents < 0).length;
 
   const pick = (s: unknown) => {
     const m = clickedMonth(s);
     if (m) setSelected(m);
   };
+  // scale="band" nos DOIS: sem ele o gráfico de área cola o primeiro e o
+  // último mês nas bordas, enquanto as barras centralizam cada mês na sua
+  // faixa — o ponto de mar/27 ficava 40px à esquerda da barra de mar/27.
   const xAxis = (hide: boolean) => (
     <XAxis
       dataKey="month"
+      scale="band"
       tickFormatter={shortMonthLabel}
       tick={TICK}
       tickLine={false}
@@ -169,8 +173,10 @@ export function ReserveRunway({
           <BarChart data={shown} syncId="runway" margin={{ top: 4, right: 8, bottom: 0, left: 0 }} onClick={pick}>
             <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.12} />
             {xAxis(false)}
-            <YAxis tickFormatter={compactBRL} tick={TICK} tickLine={false} axisLine={false} width={48} domain={[-barMax, barMax]} ticks={[-barMax, 0, barMax]} />
-            <Tooltip content={<RunwayTooltip />} cursor={{ fill: "currentColor", opacity: 0.06 }} />
+            <YAxis tickFormatter={compactBRL} tick={TICK} tickLine={false} axisLine={false} width={48} domain={bars.domain} ticks={bars.ticks} />
+            {/* Um tooltip só, o de cima: com syncId cada gráfico desenhava o seu, e o
+                de baixo cobria as barras dos meses vizinhos. Aqui fica só a faixa. */}
+            <Tooltip content={() => null} cursor={{ fill: "currentColor", opacity: 0.06 }} />
             <ReferenceLine y={0} stroke="currentColor" strokeOpacity={0.35} />
             <Bar
               dataKey="toComeCents"

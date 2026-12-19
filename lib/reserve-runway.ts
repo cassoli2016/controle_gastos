@@ -53,3 +53,17 @@ export function defaultRunwayMonth(points: RunwayPoint[], currentMonth: string):
 export function toComeUntil(points: RunwayPoint[], month: string): number {
   return points.filter((p) => p.month <= month).reduce((a, p) => a + p.toComeCents, 0);
 }
+
+/**
+ * Eixo das barras do saldo de cada mês: só até onde há barra. Simétrico, um
+ * período sem mês no vermelho deixava metade do gráfico vazia e as barras
+ * achatadas. As pontas arredondam para R$ 1.000 para o rótulo ("7 mil") cair
+ * exatamente na linha de grade; tudo zero vira 0 a R$ 1.000 para não colapsar.
+ */
+export function barAxis(toComeCents: number[]): { domain: [number, number]; ticks: number[] } {
+  const roundK = (c: number) => Math.ceil(Math.abs(c) / 100000) * 100000;
+  const min = -roundK(Math.min(0, ...toComeCents)) || 0;
+  let max = roundK(Math.max(0, ...toComeCents));
+  if (min === 0 && max === 0) max = 100000;
+  return { domain: [min, max], ticks: [min, 0, max].filter((t, i) => i === 1 || t !== 0) };
+}

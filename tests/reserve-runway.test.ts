@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reserveRunway, defaultRunwayMonth, toComeUntil } from "@/lib/reserve-runway";
+import { reserveRunway, defaultRunwayMonth, toComeUntil, barAxis } from "@/lib/reserve-runway";
 
 describe("reserveRunway", () => {
   it("parte das caixinhas e acumula o saldo a realizar em ordem", () => {
@@ -36,5 +36,20 @@ describe("defaultRunwayMonth e toComeUntil", () => {
   it("soma do primeiro mês até o escolhido", () => {
     expect(toComeUntil(pts, "2026-12")).toBe(300);
     expect(toComeUntil(pts, "2028-01")).toBe(1000);
+  });
+});
+
+describe("barAxis", () => {
+  it("só sobra: eixo de 0 até o maior mês, arredondado para R$ 1.000", () => {
+    expect(barAxis([631738, 21000, 680000])).toEqual({ domain: [0, 700000], ticks: [0, 700000] });
+  });
+  it("com mês no vermelho: o zero fica onde os dados mandam, não no meio", () => {
+    expect(barAxis([500000, -120000])).toEqual({ domain: [-200000, 500000], ticks: [-200000, 0, 500000] });
+  });
+  it("só falta", () => {
+    expect(barAxis([-250000])).toEqual({ domain: [-300000, 0], ticks: [-300000, 0] });
+  });
+  it("tudo zero não colapsa o eixo", () => {
+    expect(barAxis([0, 0])).toEqual({ domain: [0, 100000], ticks: [0, 100000] });
   });
 });

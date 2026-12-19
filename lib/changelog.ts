@@ -14,6 +14,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.50.3",
+    date: "2026-12-19",
+    title: "Gráficos do Panorama alinhados",
+    items: [
+      "Em Caixinhas + saldo a realizar, cada mês do gráfico de cima agora fica exatamente sobre a barra do mesmo mês embaixo. Antes a curva começava colada na borda e ficava deslocada das barras.",
+      "Ao passar o dedo ou o mouse, aparece um quadro de valores só, em cima. Antes apareciam dois iguais, e o de baixo cobria as barras.",
+      "As barras do saldo de cada mês usam a altura toda: o eixo vai só até onde há barra. Antes ele reservava metade do espaço para meses no vermelho mesmo quando não havia nenhum.",
+    ],
+  },
+  {
     version: "1.50.2",
     date: "2026-12-19",
     title: "Média de gastos do cartão atualizada todo dia",
