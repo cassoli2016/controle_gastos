@@ -1,7 +1,7 @@
 /**
  * Tendência: a mesma curva das reservas, trocando UM número — a reserva do dia
  * a dia dos meses à frente pelo gasto variável que de fato passou no cartão nos
- * últimos ciclos fechados.
+ * últimos 90 dias (média móvel pela data da compra, lib/card-spend.ts).
  *
  * Existe porque a curva planejada responde "e se eu gastar o que decidi gastar"
  * (R$ 150/dia é uma meta, escolhida de propósito), enquanto o gasto à vista
@@ -12,13 +12,10 @@
  * Puro — quem lê o banco é lib/planning.ts.
  */
 import type { EntryView } from "@/lib/calc";
-import { dailyBudgetLine, daysInMonth, DAILY_BUDGET_ENTRY_ID } from "@/lib/daily-budget";
+import { dailyBudgetLine, DAILY_BUDGET_ENTRY_ID } from "@/lib/daily-budget";
 import { dailyBudgetEntryView } from "@/lib/entries";
 import { formatCents } from "@/lib/money";
 import { shortMonthLabel } from "@/lib/matrix";
-
-/** Gasto À VISTA (não parcelado, positivo) de um ciclo de cartão, por competência. */
-export type CycleSpend = { monthISO: string; vistaCents: number };
 
 /**
  * "Aut*04de04": cobrança parcelada FORA do cartão (o seguro do carro em 4×,
@@ -46,25 +43,6 @@ export function countsAsVariableSpend(t: {
   if (t.cents <= 0 || t.isInstallment || t.hasPlannedLine) return false;
   const m = OUTSIDE_INSTALLMENT_RE.exec(t.description.trim());
   return !(m && Number(m[1]) <= Number(m[2]));
-}
-
-/**
- * Média por dia do gasto à vista nos ciclos informados. Divide pelo total de
- * dias dos meses, não por 30: três ciclos de 31, 30 e 31 dias são 92 dias.
- * null sem ciclo nenhum — sem fatura fechada não há tendência a medir.
- */
-export function observedPerDay(cycles: CycleSpend[]): number | null {
-  if (cycles.length === 0) return null;
-  const total = cycles.reduce((a, c) => a + c.vistaCents, 0);
-  const days = cycles.reduce((a, c) => a + daysInMonth(c.monthISO), 0);
-  return Math.round(total / days);
-}
-
-/** "ago/26, set/26 e out/26" — os ciclos que a média cobre, em ordem. */
-export function cyclesLabel(cycles: CycleSpend[]): string {
-  const labels = [...cycles].sort((a, b) => (a.monthISO < b.monthISO ? -1 : 1)).map((c) => shortMonthLabel(c.monthISO));
-  if (labels.length <= 1) return labels.join("");
-  return `${labels.slice(0, -1).join(", ")} e ${labels[labels.length - 1]}`;
 }
 
 /**
@@ -127,7 +105,7 @@ export function trendFalls(summary: CurveSummary, startCents: number): boolean {
 
 /**
  * Frase da tendência no Dashboard. Diz o que acontece com as caixinhas em um
- * ano SE o gasto à vista no cartão continuar como nos últimos ciclos.
+ * ano SE o gasto à vista no cartão continuar como nos últimos 90 dias.
  *
  * Cita o ritmo, a meta e o saldo de hoje de propósito: "as reservas caem para
  * R$ 19.460,27" sozinha foi lida como erro por quem tem R$ 34.538 guardados

@@ -1,18 +1,25 @@
-import { daysInMonth } from "@/lib/daily-budget";
-import { shiftMonth } from "@/lib/month-nav";
 import { SPEND_GROUPS, spendGroupOf, type SpendGroupId } from "@/lib/spend-groups";
 
 /**
  * Gasto à vista no cartão por grupo, pela DATA DA COMPRA: o mês corrente até
- * hoje contra a média dos três meses-calendário anteriores.
+ * hoje contra a média móvel dos últimos 90 dias.
  *
  * Por data da compra, e não por fatura, de propósito: a pergunta é "quanto
  * estou gastando agora?", e a fatura mistura o fim de um mês com o começo do
- * outro (o Nubank fecha dia 27). A tendência das reservas continua medindo por
- * ciclo fechado (lib/trend.ts) — lá o que importa é o que já foi cobrado.
+ * outro (o Nubank fecha dia 4).
+ *
+ * A média é a MESMA que a tendência das reservas projeta (lib/planning.ts).
+ * Até a v1.50 eram duas: a tendência só contava faturas fechadas e pagas, e a
+ * daqui, os três meses-calendário anteriores. As duas só mudavam uma vez por
+ * mês, e a da tendência andava ~45 dias atrás (em 19/12/2026 cobria compras de
+ * 05/09 a 04/12, com o rótulo "out/26, nov/26 e dez/26"). Parecia parada.
+ *
+ * A janela termina na última compra registrada (no máximo ontem): o extrato da
+ * fatura aberta chega quando é importado, e dias ainda sem importação contariam
+ * como dias sem gasto.
  *
  * Só entra o que `countsAsVariableSpend` aceita (à vista, positiva, sem linha
- * fixa no Mês): é o mesmo número que a tendência projeta, aberto por grupo.
+ * fixa no Mês).
  *
  * Puro — quem lê o banco é `getCardSpend` em lib/planning.ts.
  */
@@ -24,7 +31,7 @@ export type GroupSpend = {
   color: string;
   /** Mês corrente até hoje. */
   currentCents: number;
-  /** Média por mês dos três meses anteriores. */
+  /** Média da janela de 90 dias, em mês de 30 dias. */
   averageCents: number;
   /** Maiores estabelecimentos do mês corrente (ou da média, se o mês está vazio). */
   top: { name: string; cents: number }[];
@@ -35,8 +42,12 @@ export type CardSpend = {
   daysElapsed: number;
   currentCents: number;
   currentPerDayCents: number;
-  /** Meses da média, em ordem ("2026-08", "2026-09", "2026-10"). */
-  previousMonths: string[];
+  /** Janela da média móvel, inclusive nas duas pontas ("YYYY-MM-DD"). */
+  averageFromISO: string;
+  averageToISO: string;
+  /** Compras dentro da janela; 0 = não há o que medir. */
+  averageTxCount: number;
+  /** Média da janela em mês de 30 dias. */
   averageCents: number;
   averagePerDayCents: number;
   /** Data da compra mais recente registrada: o retrato vale até ela. */
@@ -45,6 +56,24 @@ export type CardSpend = {
 };
 
 const TOP_N = 3;
+
+/** Tamanho da janela da média móvel. 90 dias ≈ três faturas, sem depender delas. */
+export const AVERAGE_WINDOW_DAYS = 90;
+
+function addDaysISO(iso: string, days: number): string {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function ddmm(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
+/** "dos últimos 90 dias, de 23/08 a 20/11" — completa "média …". */
+export function averageWindowLabel(spend: Pick<CardSpend, "averageFromISO" | "averageToISO">): string {
+  return `dos últimos ${AVERAGE_WINDOW_DAYS} dias, de ${ddmm(spend.averageFromISO)} a ${ddmm(spend.averageToISO)}`;
+}
 
 function topMerchants(txs: SpendTx[]): { name: string; cents: number }[] {
   const by = new Map<string, number>();
@@ -58,11 +87,16 @@ function topMerchants(txs: SpendTx[]): { name: string; cents: number }[] {
 export function cardSpend(txs: SpendTx[], todayISO: string): CardSpend {
   const month = todayISO.slice(0, 7);
   const daysElapsed = Number(todayISO.slice(8, 10));
-  const previousMonths = [3, 2, 1].map((d) => shiftMonth(month, -d));
-  const previousDays = previousMonths.reduce((a, m) => a + daysInMonth(m), 0);
+  const yesterday = addDaysISO(todayISO, -1);
+  const dates = txs.map((t) => t.dateISO).filter((d) => d <= todayISO).sort();
+  const lastPurchaseISO = dates.length > 0 ? dates[dates.length - 1] : null;
+  // Termina na última compra registrada, nunca depois de ontem: hoje ainda não acabou.
+  const averageToISO = lastPurchaseISO !== null && lastPurchaseISO < yesterday ? lastPurchaseISO : yesterday;
+  const averageFromISO = addDaysISO(averageToISO, -(AVERAGE_WINDOW_DAYS - 1));
+  const perMonth = (cents: number) => Math.round((cents * 30) / AVERAGE_WINDOW_DAYS);
 
   const current = txs.filter((t) => t.dateISO.slice(0, 7) === month && t.dateISO <= todayISO);
-  const previous = txs.filter((t) => previousMonths.includes(t.dateISO.slice(0, 7)));
+  const previous = txs.filter((t) => t.dateISO >= averageFromISO && t.dateISO <= averageToISO);
   const sum = (l: SpendTx[]) => l.reduce((a, t) => a + t.cents, 0);
 
   const groups = SPEND_GROUPS.map((g) => {
@@ -73,7 +107,7 @@ export function cardSpend(txs: SpendTx[], todayISO: string): CardSpend {
       label: g.label,
       color: g.color,
       currentCents: sum(cur),
-      averageCents: Math.round(sum(prev) / previousMonths.length),
+      averageCents: perMonth(sum(prev)),
       top: topMerchants(cur.length > 0 ? cur : prev),
     };
   })
@@ -82,16 +116,17 @@ export function cardSpend(txs: SpendTx[], todayISO: string): CardSpend {
 
   const currentCents = sum(current);
   const previousCents = sum(previous);
-  const dates = txs.map((t) => t.dateISO).filter((d) => d <= todayISO).sort();
   return {
     month,
     daysElapsed,
     currentCents,
     currentPerDayCents: daysElapsed > 0 ? Math.round(currentCents / daysElapsed) : 0,
-    previousMonths,
-    averageCents: Math.round(previousCents / previousMonths.length),
-    averagePerDayCents: Math.round(previousCents / previousDays),
-    lastPurchaseISO: dates.length > 0 ? dates[dates.length - 1] : null,
+    averageFromISO,
+    averageToISO,
+    averageTxCount: previous.length,
+    averageCents: perMonth(previousCents),
+    averagePerDayCents: Math.round(previousCents / AVERAGE_WINDOW_DAYS),
+    lastPurchaseISO,
     groups,
   };
 }

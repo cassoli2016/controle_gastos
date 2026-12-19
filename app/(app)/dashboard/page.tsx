@@ -13,7 +13,7 @@ import {
   getCurrentMonthLeftover,
   freeReserveCents,
 } from "@/lib/planning";
-import { curveSummary, cyclesLabel, trendFalls, trendSentence } from "@/lib/trend";
+import { curveSummary, trendFalls, trendSentence } from "@/lib/trend";
 import { shortMonthLabel } from "@/lib/matrix";
 import { dailyBudgetLine } from "@/lib/daily-budget";
 import { Button } from "@/components/ui/button";
@@ -108,13 +108,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ]);
   const outlook = outlooks.plan;
   // Tendência em 12 meses: a mesma curva com o gasto variável observado nos
-  // últimos ciclos de cartão. A frase vive ao lado da do plano, nunca no lugar.
+  // últimos 90 dias de cartão. A frase vive ao lado da do plano, nunca no lugar.
   const trendSummary = outlooks.trend ? curveSummary(outlooks.trend.outlook.curve, 12) : null;
   const trend =
     outlooks.trend && trendSummary
       ? {
           perDayCents: outlooks.trend.perDayCents,
-          label: cyclesLabel(outlooks.trend.cycles),
+          label: outlooks.trend.label,
           falls: trendFalls(trendSummary, outlooks.startCents),
           sentence: trendSentence(trendSummary, outlooks.startCents, {
             observedPerDayCents: outlooks.trend.perDayCents,
@@ -267,11 +267,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             tone: "warn",
             sentence: `As caixinhas não chegam até o fim: em ${shortMonthLabel(outlook.lowMonth)} faltam ${formatCents(-outlook.lowCents)}.`,
           };
-  // A segunda curva, com o gasto à vista medido nas últimas faturas fechadas.
+  // A segunda curva, com o gasto à vista medido nos últimos 90 dias.
   // Ela não substitui o plano: diz o que acontece se o ritmo atual continuar.
   const trendLine: HorizonSentence | null = trend
     ? {
-        label: `Tendência · gasto à vista no cartão, média de ${trend.label}`,
+        label: `Tendência · gasto à vista no cartão, média ${trend.label}`,
         tone: trend.falls ? "warn" : "good",
         sentence: trend.sentence,
       }

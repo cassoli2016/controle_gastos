@@ -28,7 +28,7 @@ export function DailyBudgetCard({
   daysInMonth: number;
   remainingCents: number;
   monthTotalCents: number;
-  /** Gasto à vista real no cartão nos últimos ciclos fechados, por dia; null sem ciclo. */
+  /** Gasto à vista real no cartão nos últimos 90 dias, por dia; null sem compra na janela. */
   observed?: { perDayCents: number; label: string } | null;
 }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(setDailyBudget, {});
@@ -69,7 +69,7 @@ export function DailyBudgetCard({
                 : "text-xs font-medium text-emerald-700 dark:text-emerald-400"
             }
           >
-            Gasto à vista real no cartão: {formatCents(observed.perDayCents)}/dia (média de {observed.label}).
+            Gasto à vista real no cartão: {formatCents(observed.perDayCents)}/dia (média {observed.label}).
           </p>
         )}
         <p className="text-xs text-muted-foreground">
