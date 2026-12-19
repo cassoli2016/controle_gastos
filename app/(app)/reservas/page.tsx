@@ -8,7 +8,6 @@ import {
   getObservedVariableSpend,
   freeReserveCents,
 } from "@/lib/planning";
-import { cyclesLabel } from "@/lib/trend";
 import { dailyBudget } from "@/lib/daily-budget";
 import { todayISOInSaoPaulo } from "@/lib/fatura";
 import { sumCents, formatCents } from "@/lib/money";
@@ -76,7 +75,7 @@ export default async function ReservasPage() {
           daysInMonth={budgetView.daysInMonth}
           remainingCents={budgetView.remainingCents}
           monthTotalCents={budgetView.monthTotalCents}
-          observed={observed ? { perDayCents: observed.perDayCents, label: cyclesLabel(observed.cycles) } : null}
+          observed={observed}
         />
       )}
 

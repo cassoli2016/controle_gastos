@@ -55,7 +55,7 @@ export function PatrimonyChart({ data }: { data: PatrimonyPoint[] }) {
           <LegendChip color={SERIES.brand}>Plano: reserva do dia a dia como configurada</LegendChip>
           {hasTrend && (
             <LegendChip color={SERIES.warn} dashed>
-              Tendência: gasto variável dos últimos ciclos
+              Tendência: gasto à vista dos últimos 90 dias
             </LegendChip>
           )}
         </div>

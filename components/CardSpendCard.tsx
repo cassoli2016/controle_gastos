@@ -1,7 +1,6 @@
-import type { CardSpend } from "@/lib/card-spend";
+import { AVERAGE_WINDOW_DAYS, type CardSpend } from "@/lib/card-spend";
 import { formatCents } from "@/lib/money";
 import { monthLabel } from "@/lib/month-nav";
-import { shortMonthLabel } from "@/lib/matrix";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Money } from "@/components/Money";
@@ -13,7 +12,7 @@ function ddmm(iso: string): string {
 /**
  * "Para onde vai o cartão": gasto à vista por grupo (lib/card-spend.ts).
  *
- * Em cima, o ritmo em R$/dia — o mês corrente, a média dos três anteriores e
+ * Em cima, o ritmo em R$/dia — o mês corrente, a média dos últimos 90 dias e
  * a meta da reserva do dia a dia —, porque é a régua que decide a tendência
  * das reservas. Embaixo, um grupo por linha: a barra clara é o mês típico
  * (média), a cheia é o que já foi neste mês. O mês está pela metade, então a
@@ -23,7 +22,7 @@ function ddmm(iso: string): string {
 export function CardSpendCard({ spend, goalPerDayCents }: { spend: CardSpend; goalPerDayCents: number | null }) {
   const scale = Math.max(1, ...spend.groups.flatMap((g) => [g.currentCents, g.averageCents]));
   const monthName = monthLabel(spend.month).split(" ")[0];
-  const avgRange = `${shortMonthLabel(spend.previousMonths[0])} a ${shortMonthLabel(spend.previousMonths[spend.previousMonths.length - 1])}`;
+  const avgRange = `${ddmm(spend.averageFromISO)} a ${ddmm(spend.averageToISO)}`;
   const overGoal = goalPerDayCents !== null && spend.currentPerDayCents > goalPerDayCents;
   const stale = spend.lastPurchaseISO !== null && spend.lastPurchaseISO.slice(0, 7) === spend.month;
 
@@ -52,7 +51,9 @@ export function CardSpendCard({ spend, goalPerDayCents }: { spend: CardSpend; go
             </div>
           </div>
           <div className="min-w-0 rounded-lg border p-2.5 sm:p-3">
-            <div className="text-xs text-muted-foreground">Média de {avgRange}</div>
+            <div className="text-xs text-muted-foreground">
+              Média de {AVERAGE_WINDOW_DAYS} dias<span className="hidden sm:inline"> ({avgRange})</span>
+            </div>
             <div className="text-base font-semibold tabular-nums sm:text-xl">
               {formatCents(spend.averagePerDayCents)}
               <span className="text-xs font-normal text-muted-foreground sm:text-sm">/dia</span>
@@ -90,7 +91,7 @@ export function CardSpendCard({ spend, goalPerDayCents }: { spend: CardSpend; go
             </span>
             <span className="flex items-center gap-1.5">
               <span className="inline-block h-2 w-4 rounded-sm bg-foreground/15" aria-hidden />
-              média por mês ({avgRange})
+              média por mês (últimos {AVERAGE_WINDOW_DAYS} dias, {avgRange})
             </span>
           </div>
           <ul className="space-y-3">

@@ -14,6 +14,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.50.2",
+    date: "2026-12-19",
+    title: "Média de gastos do cartão atualizada todo dia",
+    items: [
+      "A média do gasto à vista no cartão agora é a dos últimos 90 dias, pela data da compra, e anda a cada compra registrada. Antes ela só mudava uma vez por mês, quando uma fatura era paga, e por isso parecia parada.",
+      "É o mesmo número no Dashboard (tendência das reservas), em Reservas e em Cartões (Para onde vai o cartão). Antes eram duas médias diferentes que não batiam.",
+      "Cada tela mostra o período da média (por exemplo, de 20/09 a 18/12). Ela termina na última compra que chegou ao app, para um extrato ainda não importado não puxar a média para baixo.",
+      "Para onde vai o cartão: Sam’s Club, Burger King, gelaterias, chocolaterias, lojas de roupa e de calçados e o Jockey Plaza saíram de Outros e foram para o grupo certo.",
+    ],
+  },
+  {
     version: "1.50.1",
     date: "2026-11-28",
     title: "Fatura do Bradesco sem compra repetida no mês seguinte",

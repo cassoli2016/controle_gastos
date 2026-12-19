@@ -28,6 +28,16 @@ const CASES: [string, string][] = [
   ["Force One - Curitiba -", "servicos"],
   ["Pcart *Cartorio*Ubera", "servicos"],
   ["Mp *20526951adria", "outros"],
+  // dez/2026: caíam em Outros
+  ["Sam’s Club", "mercado"],
+  ["Filialbkjockey", "restaurantes"],
+  ["Dorella Gelater", "restaurantes"],
+  ["Jockeyplaza Cosmetico", "compras"],
+  ["Cmt Comercio de Choco", "compras"],
+  ["Gui Confeccoes", "compras"],
+  ["Calcados Sonia Torres", "compras"],
+  // nome não diz o que é: continua em Outros, e a tela mostra os maiores
+  ["Lilac", "outros"],
 ];
 
 describe("spendGroupOf", () => {

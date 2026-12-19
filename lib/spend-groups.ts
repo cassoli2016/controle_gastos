@@ -37,11 +37,11 @@ const RULES: [SpendGroupId, RegExp][] = [
   // "uber" só como palavra: "Jacomar Uberaba" é mercado, não corrida.
   ["transporte", /abastec|posto|combust|ipiranga|shell|estac|allpark|\bpark\b|nutag|sem parar|conectcar|veloe|pedagio|\buber\b|\b99\b|99app|99pop|lava ?car|borrachar|auto ?pecas|rastro/],
   ["saude", /drog|raia|pacheco|farma|panvel|neovita|laborat|clinic|odonto|psico|hospital|medic|otica|optica/],
-  ["restaurantes", /restaurant|\brest\b|hamburg|burger|sushi|pizz|grill|churras|ifd\*|ifood|cafe|lanchon|lanche|bistro|cucina|crepe|massas|esfirr|paste|sorvet|gastronom|buffet|kharina|borda viva|baraki|salsa|spedini|fogao|recanto gaucho|paradapinoli|pantai|ba chan|bom sabor|frango|outback|madero|mcdonald|mc donald|subway|\bbar\b|boteco|cervejaria|acai|doceria|food|tropical banana/],
-  ["mercado", /festval|condor|supermerc|\bsams\b|varejao|koch|jacomar|panif|padaria|aki pao|confeitaria|casa do produtor|acougue|hortifruti|bebida|comercio de alim|casa de carn|\bmercado\b|mercadinho|atacad|emporio|muffato|angeloni|carrefour|assai|big ?bom/],
+  ["restaurantes", /restaurant|\brest\b|hamburg|burger|sushi|pizz|grill|churras|ifd\*|ifood|cafe|lanchon|lanche|bistro|cucina|crepe|massas|esfirr|paste|sorvet|gastronom|buffet|kharina|borda viva|baraki|salsa|spedini|fogao|recanto gaucho|paradapinoli|pantai|ba chan|bom sabor|frango|outback|madero|mcdonald|mc donald|subway|\bbar\b|boteco|cervejaria|acai|doceria|food|tropical banana|gelat|filialbk|burger king/],
+  ["mercado", /festval|condor|supermerc|\bsams\b|varejao|koch|jacomar|panif|padaria|aki pao|confeitaria|casa do produtor|\bsam['’]s\b|acougue|hortifruti|bebida|comercio de alim|casa de carn|\bmercado\b|mercadinho|atacad|emporio|muffato|angeloni|carrefour|assai|big ?bom/],
   ["servicos", /apple\.com|google|youtube|hostinger|interserver|paddle|vivo|claro|\btim\b|nucel|netflix|spotify|disney|hbo|prime video|conquer|associacao|glx\*|educac|escola|curso|microsoft|openai|chatgpt|icloud|academia|force one|lavanderia|cartorio/],
   // Lojas físicas por ÚLTIMO: no shopping também se come e se estaciona.
-  ["compras", /lupo|petz|cobasi|piticas|shopping|jockey plaza|\bsh\b|lindt|embalage|shopper|renner|zara|riachuelo/],
+  ["compras", /lupo|petz|cobasi|piticas|shopping|jockey ?plaza|\bsh\b|lindt|choco|embalage|shopper|renner|zara|riachuelo|confec|calcad|cosmetic/],
 ];
 
 /** Grupo de um texto de fatura; "outros" quando nenhuma regra casa. */

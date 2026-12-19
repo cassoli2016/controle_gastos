@@ -9,9 +9,8 @@ import { todayISOInSaoPaulo } from "@/lib/fatura";
 import { readInstallment } from "@/lib/fatura-match";
 import { reserveStatement, statementCheck, type StatementLine } from "@/lib/reserve-statement";
 import { DEPOSIT_PREFIX, WITHDRAWAL_PREFIX } from "@/lib/reserve-flow";
-import { countsAsVariableSpend, observedPerDay, withVariableSpend, type CycleSpend } from "@/lib/trend";
-import { cardSpend, type CardSpend, type SpendTx } from "@/lib/card-spend";
-import { shiftMonth } from "@/lib/month-nav";
+import { countsAsVariableSpend, withVariableSpend } from "@/lib/trend";
+import { averageWindowLabel, cardSpend, type CardSpend, type SpendTx } from "@/lib/card-spend";
 
 export type NegativeMonth = { month: string; balanceCents: number };
 
@@ -156,64 +155,29 @@ export async function getReserveOutlook(): Promise<ReserveOutlook> {
   );
 }
 
-export type ObservedSpend = { perDayCents: number; cycles: CycleSpend[] };
+export type ObservedSpend = { perDayCents: number; label: string };
 
 /**
  * Gasto variável OBSERVADO: o à vista (não parcelado) que passou no cartão nos
- * três últimos ciclos fechados — consolidado já pago, ou competência anterior
- * à corrente. Ciclo aberto fica de fora: a fatura ainda cresce.
- * null enquanto não houver ciclo fechado nenhum.
+ * últimos 90 dias, pela data da compra — a MESMA média do "Para onde vai o
+ * cartão" (lib/card-spend.ts). Anda todo dia e já inclui a fatura aberta.
+ * null enquanto não houver compra nenhuma na janela.
  */
 export async function getObservedVariableSpend(today: string = todayISOInSaoPaulo()): Promise<ObservedSpend | null> {
-  const cur = today.slice(0, 7);
-  const consolidados = await prisma.monthlyEntry.findMany({
-    where: { cardId: { not: null }, purchaseDate: null, OR: [{ paid: true }, { month: { lt: monthToDate(cur) } }] },
-    select: { month: true },
-  });
-  const closed = [...new Set(consolidados.map((c) => monthStringFromDate(c.month)))].sort().slice(-3);
-  if (closed.length === 0) return null;
-
-  const txs = await prisma.cardTransaction.findMany({
-    where: { month: { in: closed.map(monthToDate) } },
-    select: {
-      month: true,
-      description: true,
-      bankDescription: true,
-      amount: true,
-      installmentSeq: true,
-      installmentCount: true,
-      subscription: { select: { itemId: true } },
-    },
-  });
-  const vista = new Map<string, number>(closed.map((m) => [m, 0]));
-  for (const t of txs) {
-    const cents = decimalToCents(String(t.amount));
-    const description = t.bankDescription ?? t.description;
-    const counts = countsAsVariableSpend({
-      cents, // estorno e pagamento não são gasto
-      description,
-      // parcela já está provisionada nos meses futuros
-      isInstallment:
-        readInstallment({ description, installmentSeq: t.installmentSeq, installmentCount: t.installmentCount }) !== null,
-      // assinatura com linha no Mês já é cobrada pela linha fixa
-      hasPlannedLine: t.subscription?.itemId != null,
-    });
-    if (!counts) continue;
-    const k = monthStringFromDate(t.month);
-    vista.set(k, (vista.get(k) ?? 0) + cents);
-  }
-  const cycles: CycleSpend[] = [...vista].map(([monthISO, vistaCents]) => ({ monthISO, vistaCents }));
-  const perDayCents = observedPerDay(cycles);
-  return perDayCents === null ? null : { perDayCents, cycles };
+  const spend = await getCardSpend(today);
+  if (spend.averageTxCount === 0) return null;
+  return { perDayCents: spend.averagePerDayCents, label: averageWindowLabel(spend) };
 }
 
 /**
  * Gasto à vista no cartão por grupo, pela data da compra (lib/card-spend.ts):
- * mês corrente até hoje × média dos três anteriores. Mesmo filtro da
- * tendência (`countsAsVariableSpend`), para os dois números conversarem.
+ * mês corrente até hoje × média móvel dos últimos 90 dias.
  */
 export async function getCardSpend(today: string = todayISOInSaoPaulo()): Promise<CardSpend> {
-  const from = monthToDate(shiftMonth(today.slice(0, 7), -3));
+  // 180 dias: a janela de 90 termina na última compra registrada, que pode ser
+  // anterior a ontem se o extrato da fatura aberta estiver atrasado.
+  const from = new Date(today + "T00:00:00Z");
+  from.setUTCDate(from.getUTCDate() - 180);
   const rows = await prisma.cardTransaction.findMany({
     where: { purchaseDate: { gte: from, lte: new Date(today + "T00:00:00Z") }, amount: { gt: 0 } },
     select: {
@@ -245,7 +209,7 @@ export async function getCardSpend(today: string = todayISOInSaoPaulo()): Promis
 export type ReserveOutlooks = {
   /** Com a reserva do dia a dia como configurada: o plano. */
   plan: ReserveOutlook;
-  /** Com o gasto variável observado nos últimos ciclos; null sem ciclo fechado. */
+  /** Com o gasto variável observado nos últimos 90 dias; null sem compra na janela. */
   trend: (ObservedSpend & { outlook: ReserveOutlook }) | null;
   /** Total das caixinhas hoje — ponto de partida das duas curvas. */
   startCents: number;

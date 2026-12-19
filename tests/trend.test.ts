@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { observedPerDay, cyclesLabel, withVariableSpend, curveSummary, trendSentence, trendFalls, countsAsVariableSpend } from "@/lib/trend";
+import { withVariableSpend, curveSummary, trendSentence, trendFalls, countsAsVariableSpend } from "@/lib/trend";
 import { reserveOutlook } from "@/lib/planning";
 import { dailyBudgetEntryView } from "@/lib/entries";
 import { dailyBudgetLine } from "@/lib/daily-budget";
@@ -17,25 +17,6 @@ const conta = (cents: number): EntryView => ({
   paidCents: null,
 });
 const salario = (cents: number): EntryView => ({ ...conta(cents), itemName: "Salário", categoryType: "INCOME" });
-
-describe("observedPerDay", () => {
-  it("divide pelo total de dias dos ciclos, não por 30", () => {
-    // ago (31) + set (30) + out (31) = 92 dias. Os valores medidos em 2026.
-    const perDay = observedPerDay([
-      { monthISO: "2026-08", vistaCents: 909907 },
-      { monthISO: "2026-09", vistaCents: 1338936 },
-      { monthISO: "2026-10", vistaCents: 732738 },
-    ]);
-    expect(perDay).toBe(Math.round((909907 + 1338936 + 732738) / 92));
-  });
-  it("sem ciclo fechado não há tendência", () => expect(observedPerDay([])).toBeNull());
-  it("rótulo dos ciclos em ordem", () => {
-    expect(cyclesLabel([{ monthISO: "2026-10", vistaCents: 1 }, { monthISO: "2026-08", vistaCents: 1 }, { monthISO: "2026-09", vistaCents: 1 }])).toBe(
-      "ago/26, set/26 e out/26",
-    );
-    expect(cyclesLabel([{ monthISO: "2026-10", vistaCents: 1 }])).toBe("out/26");
-  });
-});
 
 describe("withVariableSpend", () => {
   const today = "2026-10-20";
