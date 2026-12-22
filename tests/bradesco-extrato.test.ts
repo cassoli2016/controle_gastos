@@ -90,3 +90,25 @@ describe("parseBradescoExtrato — linhas", () => {
   it("as linhas de total do rodapé não viram lançamento", () =>
     expect(extrato.lines.filter((l) => /Total/i.test(l.description))).toEqual([]));
 });
+
+describe("parseBradescoExtrato — quebras e virada de ano (extrato de 22/12/2026)", () => {
+  const r = parseBradescoExtrato(`Aplicativo Bradesco Cartões
+Data: 22/12/2026 - 16:20
+Situação do Extrato: EM ABERTO
+US$ R$
+20/12 AMAZON BR SA 1/5 000 0,00 0,00 R$ 0,00 12,42
+01/10 AMAZONMKTPLC*LOJA
+SA 3/3
+000 0,00 0,00 R$ 0,00 12,50
+28/12 AMAZONMKTPLC*OUTRA
+SA 12/14 000 0,00 0,00 R$ 0,00 103,50
+. Total da Fatura em Real . . . R$ 128,42`) as ParsedExtrato;
+
+  it("lançamento quebrado em três linhas não se perde", () => {
+    expect(r.lines[1]).toMatchObject({
+      dateISO: "2026-10-01", description: "AMAZONMKTPLC*LOJA SA", cents: 1250, installment: { seq: 3, count: 3 },
+    });
+    expect(r.warnings).toEqual([]);
+  });
+  it("28/12 num extrato de 22/12 é do ano anterior", () => expect(r.lines[2].dateISO).toBe("2025-12-28"));
+});

@@ -45,7 +45,7 @@ const HOLDER_TOTAL_RE = /Total para\b[^\n]*?R\$\s*([\d.,]+)/i;
  * toda linha de lançamento termina assim, e nenhuma outra linha tem esse bloco.
  * O sinal do negativo vem ANTES do número (a fatura fechada põe depois).
  */
-const COLS_RE = /\s+000\s+[\d.,]+\s+[\d.,]+\s+R\$\s*[\d.,]+\s+(-?[\d.]*\d,\d{2})\s*$/;
+const COLS_RE = /(?:^|\s+)000\s+[\d.,]+\s+[\d.,]+\s+R\$\s*[\d.,]+\s+(-?[\d.]*\d,\d{2})\s*$/;
 const DATE_PREFIX_RE = /^(\d{2})\/(\d{2})\s+/;
 /** Marcador de parcela do extrato: `9/14`, sem parênteses e sem zero à esquerda. */
 const MARKER_RE = /\s(\d{1,2})\/(\d{1,2})$/;
@@ -76,7 +76,10 @@ function collectRows(text: string): { dateISO: [string, string] | null; desc: st
 
     const cols = COLS_RE.exec(line);
     if (!cols) {
-      pending = /R\$|US\$/.test(line) ? null : line;
+      // A quebra pode render TRÊS linhas ("01/10 LOJA", "SA 3/3", "000 0,00 …"):
+      // sem data própria, a linha continua a anterior em vez de substituí-la.
+      if (/R\$|US\$/.test(line)) pending = null;
+      else pending = pending && !DATE_PREFIX_RE.test(line) ? `${pending} ${line}` : line;
       continue;
     }
 
@@ -107,15 +110,15 @@ export function parseBradescoExtrato(text: string): ParsedExtrato | { error: str
     return { error: "Não parece um extrato em aberto do Bradesco (PDF sem as âncoras esperadas)." };
   }
   const generatedISO = `${generated[3]}-${generated[2]}-${generated[1]}`;
-  const generatedMonth = Number(generated[2]);
   const generatedYear = Number(generated[3]);
 
   const lines: FaturaLine[] = [];
   for (const row of collectRows(text)) {
     if (!row.dateISO) continue;
     const [dd, mm] = row.dateISO;
-    // Mês da compra depois do mês da geração no calendário = ano anterior.
-    const year = Number(mm) > generatedMonth ? generatedYear - 1 : generatedYear;
+    // Dia da compra depois do dia da geração no calendário = ano anterior. Só o
+    // mês não basta: 28/12 num extrato de 22/12 é do ano passado.
+    const year = `${mm}-${dd}` > generatedISO.slice(5) ? generatedYear - 1 : generatedYear;
 
     const marker = MARKER_RE.exec(row.desc);
     const installment =

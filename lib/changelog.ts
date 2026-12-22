@@ -14,6 +14,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.52.0",
+    date: "2026-12-22",
+    title: "Compras do Bradesco pelo extrato em PDF",
+    items: [
+      "O app do Bradesco bloqueia print, então o botão Lançar por print em Cartões agora aceita também o PDF do extrato em aberto. A conferência é a mesma: nada entra sem você confirmar.",
+      "A lista mostra só o que falta lançar e o total do extrato. As compras que o app tem e o banco não mostra aparecem à parte, só para conferir.",
+      "Parcela que o banco adiantou para a fatura atual é movida da fatura futura em vez de ser lançada de novo.",
+      "Corrigido na leitura desse PDF: compra com o nome quebrado em três linhas não era lida, e compra do fim de dezembro do ano passado aparecia com data no futuro.",
+    ],
+  },
+  {
     version: "1.51.0",
     date: "2026-12-22",
     title: "Lançar compras do cartão por print",
