@@ -10,6 +10,9 @@ const E2E_ENV = {
   DATABASE_SCHEMA: "e2e",
   APP_PASSWORD: "e2e-senha-teste",
   AUTH_SECRET: "e2e-secret-apenas-para-testes-0123456789abcdef",
+  // Claude simulado: o próprio teste sobe esta porta. Nenhuma chamada real sai daqui.
+  ANTHROPIC_API_KEY: "chave-de-teste",
+  ANTHROPIC_BASE_URL: "http://127.0.0.1:3198",
 };
 
 export default defineConfig({

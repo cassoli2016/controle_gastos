@@ -92,6 +92,10 @@ export type PurchaseMeta = {
   description: string;
   /** Data da compra (YYYY-MM-DD) — vai para o extrato. */
   dateISO?: string;
+  /** Texto do banco, quando `description` pode ser um apelido: é ele que casa com assinatura e fatura. */
+  bankDescription?: string;
+  /** Parcela que cai em startMonth (padrão 1): "3/5" lança só da 3ª em diante. */
+  startSeq?: number;
 };
 
 /**
@@ -106,7 +110,9 @@ export async function addPurchaseToCard(
   installments: number,
   meta: PurchaseMeta,
 ): Promise<{ months: string[]; firstMonthTotalCents: number; replacedProvision: boolean }> {
-  const months = installmentMonths(startMonth, installments);
+  const startSeq = meta.startSeq ?? 1;
+  const months = installmentMonths(startMonth, installments - startSeq + 1);
+  const chargeName = meta.bankDescription ?? meta.description;
 
   // Cobrança de assinatura chegando de verdade (compra 1x): CONSOME a linha
   // provisionada da assinatura (marca paga e abate o previsto) — o custo
@@ -114,7 +120,7 @@ export async function addPurchaseToCard(
   let subscriptionId: string | null = null;
   let replacedProvision = false;
   if (installments === 1) {
-    const consumed = await consumeSubscriptionCharge(card, months[0], meta.description, amountCents, meta.dateISO);
+    const consumed = await consumeSubscriptionCharge(card, months[0], chargeName, amountCents, meta.dateISO);
     subscriptionId = consumed.subscriptionId;
     replacedProvision = subscriptionId !== null;
   }
@@ -122,7 +128,7 @@ export async function addPurchaseToCard(
   // no seu mês (marca paga e abate) — sem contar em dobro com a fatura.
   if (subscriptionId === null) {
     for (const month of months) {
-      const consumed = await consumeRenewalCharge(month, meta.description, amountCents, meta.dateISO);
+      const consumed = await consumeRenewalCharge(month, chargeName, amountCents, meta.dateISO);
       if (consumed) replacedProvision = true;
     }
   }
@@ -137,9 +143,10 @@ export async function addPurchaseToCard(
       cardId: card.id,
       month: monthToDate(month),
       description: meta.description,
+      bankDescription: meta.bankDescription ?? null,
       amount: centsToNumber(amountCents),
       purchaseDate: meta.dateISO ? new Date(meta.dateISO + "T00:00:00Z") : null,
-      installmentSeq: installments > 1 ? i + 1 : null,
+      installmentSeq: installments > 1 ? startSeq + i : null,
       installmentCount: installments > 1 ? installments : null,
       subscriptionId,
     })),
@@ -186,14 +193,17 @@ export async function addRefundToCard(
   dateISO: string,
   amountCents: number,
   description: string,
+  /** Quem já conferiu a fatura e o texto do banco (lançamento por print) informa os dois. */
+  known?: { month: string; bankDescription: string },
 ): Promise<{ month: string; totalCents: number }> {
-  const month = cardTargetMonth(card, dateISO, dateISO.slice(0, 7));
+  const month = known?.month ?? cardTargetMonth(card, dateISO, dateISO.slice(0, 7));
   const { totalCents } = await upsertCardEntry({ card, month, amountCents: -amountCents, mode: "add" });
   await prisma.cardTransaction.create({
     data: {
       cardId: card.id,
       month: monthToDate(month),
       description,
+      bankDescription: known?.bankDescription ?? null,
       amount: centsToNumber(-amountCents),
       purchaseDate: new Date(dateISO + "T00:00:00Z"),
     },

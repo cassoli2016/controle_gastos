@@ -314,6 +314,7 @@ function startNextDev(): ChildProcess {
       TELEGRAM_BOT_TOKEN: "",
       BRAPI_TOKEN: "",
       OPENROUTER_API_KEY: "",
+      ANTHROPIC_API_KEY: "",
     },
   });
   // Ecoa no próprio terminal (mesma visibilidade que `stdio: "inherit"` dava)
