@@ -143,10 +143,11 @@ export default async function CartoesPage({
           <h1 className="text-sm font-medium text-muted-foreground">Cartões</h1>
           <MonthNav month={month} basePath="/cartoes" />
         </div>
-        {isPrintReadingEnabled() && activeCards.length > 0 && (
+        {activeCards.length > 0 && (
           <PrintDialog
             cards={activeCards.map(({ id, name, closingDay, dueDay }) => ({ id, name, closingDay, dueDay }))}
             defaultCardId={(activeCards.find((c) => c.isDefault) ?? activeCards[0]).id}
+            printsEnabled={isPrintReadingEnabled()}
           />
         )}
       </div>

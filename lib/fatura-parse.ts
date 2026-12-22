@@ -31,7 +31,7 @@ export function parseFatura(text: string): ParsedFatura | { error: string } {
   if (isBradescoExtrato(text)) {
     return {
       error:
-        "Isto é o extrato EM ABERTO do Bradesco, não a fatura fechada: a lista ainda muda até o fechamento e vem incompleta. Mande pelo Telegram para conferir o que falta lançar.",
+        "Isto é o extrato EM ABERTO do Bradesco, não a fatura fechada: a lista ainda muda até o fechamento e vem incompleta. Envie em Lançar por print ou PDF, no topo de Cartões, para lançar o que falta.",
     };
   }
   const bank = detectFaturaBank(text);

@@ -61,7 +61,7 @@ test("lê o print, confere, lança e reconhece na segunda leitura", async ({ pag
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Cartão").click();
     await page.getByRole("option", { name: "Cartão Print" }).click();
-    await dialog.getByLabel("Prints", { exact: true }).setInputFiles({ name: "print.png", mimeType: "image/png", buffer: png });
+    await dialog.getByLabel("Prints ou PDF", { exact: true }).setInputFiles({ name: "print.png", mimeType: "image/png", buffer: png });
     await expect(dialog.getByText("1 print pronto")).toBeVisible();
     await dialog.getByRole("button", { name: "Ler prints" }).click();
     await expect(dialog.getByText("Mercado E2E")).toBeVisible({ timeout: 20_000 });
@@ -110,4 +110,63 @@ test("lê o print, confere, lança e reconhece na segunda leitura", async ({ pag
   await expect(page.getByText(/432,30/).first()).toBeVisible();
   // As parcelas 3, 4 e 5 seguem nos meses seguintes; a 1 não foi inventada.
   await expect(page.getByText(/59,90/)).toHaveCount(3);
+});
+
+/** Extrato em aberto do Bradesco, com o texto no formato que o app do banco gera. */
+const extratoHtml = (rows: string[], total: string) => {
+  const [y, m, d] = today.split("-");
+  return `<pre style="font-size:9px">Aplicativo Bradesco Cartões
+Data: ${d}/${m}/${y} - 10:00
+Situação do Extrato: EM ABERTO
+US$ Cotação US$ R$
+${rows.map((r) => `${d}/${m} ${r}`).join("\n")}
+. Total da Fatura em Real . . . R$ ${total}</pre>`;
+};
+
+test("extrato em PDF: lança o que falta e move a parcela adiantada", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const pdf = async (rows: string[], total: string) => {
+    const p = await context.newPage();
+    await p.setContent(extratoHtml(rows, total));
+    const buffer = await p.pdf();
+    await p.close();
+    return { name: "extrato.pdf", mimeType: "application/pdf", buffer };
+  };
+  await page.goto("/cartoes");
+  await page.getByRole("button", { name: "Novo cartão" }).click();
+  await page.fill('input[name="name"]', "Bradesco E2E");
+  await page.fill('input[name="closingDay"]', "28");
+  await page.fill('input[name="dueDay"]', "5");
+  await page.getByRole("button", { name: "Criar" }).click();
+  await expect(page.getByText("Cartão criado.")).toBeVisible();
+
+  const dialog = page.getByRole("dialog");
+  const read = async (file: Awaited<ReturnType<typeof pdf>>) => {
+    await page.getByRole("button", { name: "Lançar por print ou PDF" }).click();
+    await dialog.getByLabel("Cartão").click();
+    await page.getByRole("option", { name: "Bradesco E2E" }).click();
+    await dialog.getByLabel("Prints ou PDF", { exact: true }).setInputFiles(file);
+    await dialog.getByRole("button", { name: "Ler PDF" }).click();
+  };
+
+  await read(await pdf(["LOJA PDF SA 1/3 000 0,00 0,00 R$ 0,00 30,00"], "30,00"));
+  await dialog.getByRole("button", { name: /Lançar 1 compra · R\$\s30,00/ }).click();
+  await expect(page.getByText("1 compra lançada.")).toBeVisible({ timeout: 30_000 });
+
+  // O banco adiantou a 2/3 para a mesma fatura.
+  const segundo = await pdf(
+    ["LOJA PDF SA 1/3 000 0,00 0,00 R$ 0,00 30,00", "LOJA PDF SA 2/3 000 0,00 0,00 R$ 0,00 30,00"],
+    "60,00",
+  );
+  await read(segundo);
+  await expect(dialog.getByText(/O banco adiantou/)).toHaveCount(1);
+  await expect(dialog.getByText(/2 lançamentos, 1 já no app/)).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "test-results/extrato-pdf.png" });
+  await dialog.getByRole("button", { name: /Lançar 1 compra/ }).click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+
+  // Nada a lançar na releitura: a parcela mudou de fatura, não duplicou.
+  await read(segundo);
+  await expect(dialog.getByText("Todas as compras do extrato já estão no app.")).toBeVisible();
 });

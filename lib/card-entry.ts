@@ -96,6 +96,8 @@ export type PurchaseMeta = {
   bankDescription?: string;
   /** Parcela que cai em startMonth (padrão 1): "3/5" lança só da 3ª em diante. */
   startSeq?: number;
+  /** false = lança só a parcela `startSeq`, sem as seguintes. */
+  withTail?: boolean;
 };
 
 /**
@@ -111,7 +113,7 @@ export async function addPurchaseToCard(
   meta: PurchaseMeta,
 ): Promise<{ months: string[]; firstMonthTotalCents: number; replacedProvision: boolean }> {
   const startSeq = meta.startSeq ?? 1;
-  const months = installmentMonths(startMonth, installments - startSeq + 1);
+  const months = installmentMonths(startMonth, meta.withTail === false ? 1 : installments - startSeq + 1);
   const chargeName = meta.bankDescription ?? meta.description;
 
   // Cobrança de assinatura chegando de verdade (compra 1x): CONSOME a linha

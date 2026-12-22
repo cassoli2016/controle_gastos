@@ -17,6 +17,8 @@ const line = (over: Partial<RawPrintLine> = {}): RawPrintLine => ({
   ...over,
 });
 const app = (over: Partial<ExistingRow> = {}): ExistingRow => ({
+  id: "tx",
+  month: "2027-01",
   description: "Mercado Extra",
   cents: 18240,
   dateISO: "2026-12-20",
@@ -52,6 +54,7 @@ describe("buildPrintRows", () => {
       {
         dateISO: "2026-12-20", description: "Mercado Extra", bankDescription: "Mercado Extra", cents: 18240,
         kind: "purchase", seq: 1, count: 1, month: "2027-01", selected: true, notes: [],
+        withTail: true, move: null,
       },
     ]);
   });
@@ -135,6 +138,49 @@ describe("buildPrintRows", () => {
   it("duas iguais no MESMO print são duas compras", () => {
     const { rows } = build([line(), line(), line({ image: 1 })]);
     expect(rows.map((r) => r.selected)).toEqual([true, true, false]);
+  });
+});
+
+describe("extrato em PDF (fatura do documento)", () => {
+  const inst = (seq: number, count = 6) => ({ seq, count });
+  const amazon = (over: Partial<RawPrintLine>) => line({ description: "AMAZON BR SA", amountText: "18,31", dateISO: "2026-11-20", ...over });
+  const inApp = (over: Partial<ExistingRow>) => app({ description: "AMAZON BR", cents: 1832, dateISO: "2026-11-20", ...over });
+  const statement = (lines: RawPrintLine[], existing: ExistingRow[] = []) =>
+    buildPrintRows({ lines, existing, card, todayISO, fallbackMonth: "2026-12", statementMonth: "2027-01" });
+
+  it("todas as linhas vão para a fatura do documento, qualquer que seja a data", () => {
+    const [row] = statement([line({ dateISO: "2026-11-20" })]).rows;
+    expect(row).toMatchObject({ month: "2027-01", selected: true, notes: [] });
+  });
+
+  it("parcela adiantada é MOVIDA da fatura futura, não lançada de novo", () => {
+    const { rows } = statement(
+      [amazon({ installment: inst(2) }), amazon({ installment: inst(3) })],
+      [inApp({ id: "a", installment: inst(2) }), inApp({ id: "b", month: "2027-02", installment: inst(3) })],
+    );
+    expect(rows[0]).toMatchObject({ selected: false, notes: ["Já lançada."], move: null });
+    expect(rows[1]).toMatchObject({ selected: true, move: { id: "b", fromMonth: "2027-02" } });
+  });
+
+  it("mesma parcela em fatura futura com outra data não move sozinha", () => {
+    const [row] = statement([amazon({ installment: inst(3) })], [inApp({ month: "2027-02", dateISO: null, installment: inst(3) })]).rows;
+    expect(row).toMatchObject({ selected: false, move: null });
+    expect(row.notes[0]).toMatch(/fatura de fev\/27/);
+  });
+
+  it("mesma loja, valor e parcela em fatura PASSADA é outra compra", () => {
+    const [row] = statement([amazon({ installment: inst(1) })], [inApp({ month: "2026-12", installment: inst(1) })]).rows;
+    expect(row).toMatchObject({ selected: true, notes: [] });
+  });
+
+  it("plano todo adiantado e novo no app: só a última parcela puxa as seguintes", () => {
+    const { rows } = statement([4, 2, 3].map((s) => amazon({ installment: inst(s) })));
+    expect(rows.map((r) => r.withTail)).toEqual([true, false, false]);
+  });
+
+  it("devolve o que o app tem na fatura e o extrato não mostra", () => {
+    const { notShown } = statement([line()], [app(), app({ id: "x", cents: 999 }), app({ id: "y", month: "2027-02", cents: 5 })]);
+    expect(notShown.map((r) => r.id)).toEqual(["x"]);
   });
 });
 

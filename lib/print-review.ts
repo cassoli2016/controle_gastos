@@ -1,16 +1,19 @@
 /**
- * Conferência do que o Claude leu nos prints da lista de compras do cartão.
+ * Conferência das compras lidas de prints (pelo Claude) ou do extrato em aberto
+ * em PDF (pelo parser do banco).
  *
  * Puro, sem prisma: decide a fatura de cada compra, o que já está no app e o
  * que precisa do olho do usuário. A regra geral é nunca adivinhar — na dúvida a
  * linha aparece DESMARCADA e com o motivo, e quem marca é a pessoa.
  */
-import { monthToDate, monthStringFromDate } from "@/lib/dates";
+import { monthToDate, monthStringFromDate, shortCompetencia } from "@/lib/dates";
 import { descriptionsMatch } from "@/lib/description-match";
 import { cardTargetMonth } from "@/lib/fatura";
 import { CENTS_TOLERANCE } from "@/lib/fatura-core";
 import { canonicalFaturaDescription } from "@/lib/fatura-match";
 import { formatCents, parseBRLToCents } from "@/lib/money";
+
+export const ALREADY_LAUNCHED = "Já lançada.";
 
 /** Uma linha como o modelo transcreveu, ainda sem nenhuma interpretação. */
 export type RawPrintLine = {
@@ -29,6 +32,9 @@ export type RawPrintLine = {
 };
 
 export type ExistingRow = {
+  id: string;
+  /** Fatura em que está hoje no app (YYYY-MM). */
+  month: string;
   description: string;
   /** Negativo = estorno. */
   cents: number;
@@ -51,6 +57,10 @@ export type PrintRow = {
   selected: boolean;
   /** Por que veio desmarcada, ou o que conferir. */
   notes: string[];
+  /** Lança também as parcelas seguintes? Falso quando outra linha do plano já as cobre. */
+  withTail: boolean;
+  /** Parcela adiantada pelo banco: já existe no app em outra fatura e só muda de mês. */
+  move: { id: string; fromMonth: string } | null;
 };
 
 export type PrintCard = { closingDay: number | null; dueDay: number | null };
@@ -111,7 +121,7 @@ function readCents(text: string): number {
   }
 }
 
-/** Quanto a linha do app se parece com a do print. 2 = é ela; 1 = parecida; 0 = outra. */
+/** Quanto a linha do app se parece com a lida. 2 = é ela; 1 = parecida; 0 = outra. */
 function likeness(row: PrintRow, app: ExistingRow): 0 | 1 | 2 {
   const signed = row.kind === "refund" ? -row.cents : row.cents;
   const sameName = descriptionsMatch(baseName(row.bankDescription), baseName(app.description));
@@ -143,8 +153,18 @@ export function buildPrintRows(opts: {
   todayISO: string;
   /** Usado só quando o cartão não tem dia de fechamento. */
   fallbackMonth: string;
-}): { rows: PrintRow[]; ignoredPayments: number } {
-  const { lines, existing, card, todayISO, fallbackMonth } = opts;
+  /**
+   * Fatura do documento, quando ele é de UMA fatura (extrato em PDF): manda em
+   * todas as linhas, no lugar da data de cada uma.
+   */
+  statementMonth?: string;
+}): {
+  rows: PrintRow[];
+  ignoredPayments: number;
+  /** Só com `statementMonth`: o que o app tem nesta fatura e o documento não mostra. */
+  notShown: ExistingRow[];
+} {
+  const { lines, existing, card, todayISO, fallbackMonth, statementMonth } = opts;
   const openMonth = cardTargetMonth(card, todayISO, fallbackMonth);
   const charges = lines.filter((l) => l.kind !== "payment");
 
@@ -176,8 +196,8 @@ export function buildPrintRows(opts: {
 
     if (line.doubt?.trim()) notes.push(line.doubt.trim().slice(0, 160));
 
-    const month = printTargetMonth(card, dateISO, seq, todayISO, fallbackMonth);
-    if (month < openMonth) notes.push("Cai em uma fatura que já fechou.");
+    const month = statementMonth ?? printTargetMonth(card, dateISO, seq, todayISO, fallbackMonth);
+    if (!statementMonth && month < openMonth) notes.push("Cai em uma fatura que já fechou.");
 
     const row: PrintRow = {
       dateISO,
@@ -190,6 +210,8 @@ export function buildPrintRows(opts: {
       month,
       selected: notes.length === 0,
       notes,
+      withTail: true,
+      move: null,
     };
     return { row, image: line.image, settled: false };
   });
@@ -214,11 +236,48 @@ export function buildPrintRows(opts: {
 
   // Cada linha do app explica UMA do print. O casamento certo consome primeiro,
   // para o parecido nunca roubar a linha de quem casou de verdade.
+  //
+  // Parcela é procurada primeiro na própria fatura. Em outra, mesmo nº, valor e
+  // loja podem ser OUTRA compra (toda compra da Amazon tem o mesmo nome), então
+  // nunca passa de "parecida".
   const pool = existing.map((app) => ({ app, taken: false }));
+  const elsewhere = (row: PrintRow, app: ExistingRow) => row.count > 1 && app.month !== row.month;
+  if (statementMonth) {
+    // O exato na própria fatura primeiro; só o que sobrar pode ter sido adiantado.
+    const sameMonth = pool.filter((p) => p.app.month === statementMonth);
+    const pending = entries.filter((e) => {
+      const hit = e.row.count > 1 && sameMonth.find((p) => !p.taken && likeness(e.row, p.app) === 2);
+      if (!hit) return true;
+      hit.taken = true;
+      e.settled = true;
+      e.row.selected = false;
+      e.row.notes = [ALREADY_LAUNCHED];
+      return false;
+    });
+    for (const e of pending) {
+      const { row } = e;
+      if (row.count === 1) continue;
+      const hit = pool.find(
+        (p) =>
+          !p.taken && p.app.month > statementMonth && p.app.dateISO !== null &&
+          p.app.dateISO === row.dateISO && likeness(row, p.app) === 2,
+      );
+      if (!hit) continue;
+      hit.taken = true;
+      e.settled = true;
+      row.move = { id: hit.app.id, fromMonth: hit.app.month };
+    }
+  }
   for (const level of [2, 1] as const) {
     for (const e of entries) {
       if (e.settled || e.row.cents === 0) continue;
-      const hit = pool.find((p) => !p.taken && likeness(e.row, p.app) === level);
+      const hit = pool.find((p) => {
+        if (p.taken) return false;
+        const like = likeness(e.row, p.app);
+        if (!elsewhere(e.row, p.app)) return like === level;
+        // Com a fatura certa (documento), a mesma parcela em mês PASSADO é outra compra.
+        return like === 2 && level === 1 && (!statementMonth || p.app.month > statementMonth);
+      });
       if (!hit) continue;
       hit.taken = true;
       e.settled = true;
@@ -226,11 +285,28 @@ export function buildPrintRows(opts: {
       const when = hit.app.dateISO ? ` de ${shortDate(hit.app.dateISO)}` : "";
       e.row.notes.unshift(
         level === 2
-          ? "Já lançada."
-          : `Parecida com “${hit.app.description}”${when}, ${formatCents(hit.app.cents)}, que já está no app.`,
+          ? ALREADY_LAUNCHED
+          : `Parecida com “${hit.app.description}”${when}, ${formatCents(hit.app.cents)}, que já está no app` +
+            (elsewhere(e.row, hit.app) ? `, na fatura de ${shortCompetencia(monthToDate(hit.app.month))}.` : "."),
       );
     }
   }
 
-  return { rows: entries.map((e) => e.row), ignoredPayments: lines.length - charges.length };
+  // Quitação adiantada: várias parcelas do MESMO plano no documento. Só a última
+  // puxa as seguintes; senão cada uma criaria a própria cauda.
+  for (const { row } of entries) {
+    if (row.count === 1) continue;
+    row.withTail = !entries.some(
+      ({ row: o }) =>
+        o !== row && o.kind === row.kind && o.count === row.count && o.seq > row.seq && o.dateISO === row.dateISO &&
+        o.dateISO !== null && Math.abs(o.cents - row.cents) <= CENTS_TOLERANCE &&
+        baseName(o.bankDescription) === baseName(row.bankDescription),
+    );
+  }
+
+  return {
+    rows: entries.map((e) => e.row),
+    ignoredPayments: lines.length - charges.length,
+    notShown: statementMonth ? pool.filter((p) => !p.taken && p.app.month === statementMonth).map((p) => p.app) : [],
+  };
 }
