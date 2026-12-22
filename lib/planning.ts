@@ -123,7 +123,7 @@ export async function getNegativeMonths(): Promise<NegativeMonth[]> {
  * da reserva do dia a dia — que é despesa do mês e por isso pesa no saldo.
  * A ordem do Map é a dos meses, porque a consulta vem ordenada.
  */
-async function monthlyViewsFromToday(today: string): Promise<Map<string, EntryView[]>> {
+export async function monthlyViewsFromToday(today: string): Promise<Map<string, EntryView[]>> {
   const rows = await prisma.monthlyEntry.findMany({
     where: { month: { gte: monthToDate(today.slice(0, 7)) } },
     include: { item: { include: { category: true } }, category: true },
@@ -174,6 +174,11 @@ export async function getObservedVariableSpend(today: string = todayISOInSaoPaul
  * mês corrente até hoje × média móvel dos últimos 90 dias.
  */
 export async function getCardSpend(today: string = todayISOInSaoPaulo()): Promise<CardSpend> {
+  return cardSpend(await loadSpendTxs(today), today);
+}
+
+/** Compras à vista do cartão que contam como gasto variável, dos últimos 180 dias. */
+export async function loadSpendTxs(today: string): Promise<SpendTx[]> {
   // 180 dias: a janela de 90 termina na última compra registrada, que pode ser
   // anterior a ontem se o extrato da fatura aberta estiver atrasado.
   const from = new Date(today + "T00:00:00Z");
@@ -203,7 +208,7 @@ export async function getCardSpend(today: string = todayISOInSaoPaulo()): Promis
     });
     if (counts && t.purchaseDate) txs.push({ dateISO: t.purchaseDate.toISOString().slice(0, 10), cents, description });
   }
-  return cardSpend(txs, today);
+  return txs;
 }
 
 export type ReserveOutlooks = {

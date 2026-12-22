@@ -8,7 +8,7 @@
  * com `prisma migrate deploy`, levanta `next dev` numa porta alta — SEM as
  * variáveis de integração (TELEGRAM_BOT_TOKEN/BRAPI_TOKEN/OPENROUTER_API_KEY
  * vazias, de propósito: prova a degradação graciosa) —, loga de verdade
- * (par CSRF do Auth.js v5) e pede as 11 rotas autenticadas. Derruba o app e
+ * (par CSRF do Auth.js v5) e pede as 12 rotas autenticadas. Derruba o app e
  * o container SEMPRE, inclusive em falha ou interrupção.
  *
  * Não edita nenhum arquivo do projeto. Nunca toca no banco real: só fala com
@@ -39,6 +39,7 @@ const ROUTES = [
   "dashboard",
   "mes",
   "panorama",
+  "analise",
   "cartoes",
   "reservas",
   "investimentos",
@@ -88,7 +89,7 @@ function sleep(ms: number) {
 // morre na hora com `EADDRINUSE` e `process.exit(1)`, não sobe em outra
 // porta por baixo dos panos. Mesmo assim, sem nenhuma checagem o smoke
 // ficaria perguntando pela porta certa e, num Next futuro que mude esse
-// comportamento, reportaria as 11 rotas como quebradas quando o problema
+// comportamento, reportaria as 12 rotas como quebradas quando o problema
 // real é só uma porta ocupada — o mesmo tipo de diagnóstico enganoso que o
 // pg_isready evita para o Postgres.
 //

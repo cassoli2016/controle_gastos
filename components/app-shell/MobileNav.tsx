@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS } from "./NavItems";
+import { NAV_ITEMS, type HiddenHrefs } from "./NavItems";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 const PRIMARY = NAV_ITEMS.filter((i) => i.primary);
@@ -19,7 +19,7 @@ const itemClass = (active: boolean) =>
 const iconClass = (active: boolean) =>
   cn("flex h-6 w-10 items-center justify-center rounded-full transition-colors", active && "bg-primary/12");
 
-export function MobileNav() {
+export function MobileNav({ hidden }: { hidden: HiddenHrefs }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const secondaryActive = SECONDARY.some((i) => path.startsWith(i.href));
@@ -50,7 +50,7 @@ export function MobileNav() {
             <SheetTitle>Mais telas</SheetTitle>
           </SheetHeader>
           <div className="grid grid-cols-3 gap-2 p-4 pt-0">
-            {SECONDARY.map(({ href, label, icon: Icon }) => {
+            {SECONDARY.filter((i) => !hidden.includes(i.href)).map(({ href, label, icon: Icon }) => {
               const active = path.startsWith(href);
               return (
                 <Link

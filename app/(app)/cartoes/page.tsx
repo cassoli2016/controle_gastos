@@ -19,7 +19,7 @@ import { StatementDialog, type StatementRowView } from "./StatementDialog";
 import { PrepaymentDialog } from "./PrepaymentDialog";
 import { ImportFaturaDialog } from "./ImportFaturaDialog";
 import { PrintDialog } from "./PrintDialog";
-import { isPrintReadingEnabled } from "@/lib/print-vision";
+import { isClaudeEnabled } from "@/lib/claude";
 import { SubscriptionsDialog, type SubscriptionView } from "./SubscriptionsDialog";
 import { formatCompetencia } from "@/lib/dates";
 import { PurchaseDialog } from "../mes/PurchaseDialog";
@@ -147,7 +147,7 @@ export default async function CartoesPage({
           <PrintDialog
             cards={activeCards.map(({ id, name, closingDay, dueDay }) => ({ id, name, closingDay, dueDay }))}
             defaultCardId={(activeCards.find((c) => c.isDefault) ?? activeCards[0]).id}
-            printsEnabled={isPrintReadingEnabled()}
+            printsEnabled={isClaudeEnabled()}
           />
         )}
       </div>

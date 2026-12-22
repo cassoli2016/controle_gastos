@@ -1,6 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { askClaude } from "@/lib/claude";
 import type { RawPrintLine } from "@/lib/print-review";
 
 /**
@@ -12,17 +11,8 @@ import type { RawPrintLine } from "@/lib/print-review";
  * nada é gravado sem a pessoa confirmar.
  */
 
-const MODEL = "claude-opus-5-6";
-/** Abaixo do maxDuration da tela de Cartões, para a mensagem de erro chegar. */
-const TIMEOUT_MS = 100_000;
-
 export type PrintImageType = "image/jpeg" | "image/png" | "image/webp";
 export type PrintImage = { mediaType: PrintImageType; base64: string };
-
-/** Sem chave o recurso some da tela: as cópias do app não gastam na conta do dono. */
-export function isPrintReadingEnabled(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
-}
 
 /** Tipo pela assinatura do arquivo; o nome e o tipo informados pelo navegador não contam. */
 export function sniffImageType(bytes: Uint8Array): PrintImageType | null {
@@ -69,68 +59,27 @@ export async function readCardPrints(
   images: PrintImage[],
   todayISO: string,
 ): Promise<{ lines: RawPrintLine[] } | { error: string }> {
-  if (!isPrintReadingEnabled()) return { error: "Leitura de print não configurada (ANTHROPIC_API_KEY)." };
-  // Sem nova tentativa automática: ela estouraria o tempo da função no servidor.
-  const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 });
-
-  let response;
-  try {
-    response = await client.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      // Recusa indevida do classificador: a API refaz em outro modelo na mesma chamada.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: SYSTEM,
-      output_config: { effort: "medium", format: betaZodOutputFormat(outputSchema) },
-      messages: [
-        {
-          role: "user",
-          content: [
-            ...images.flatMap((img, i) => [
-              { type: "text" as const, text: `Imagem ${i + 1}:` },
-              {
-                type: "image" as const,
-                source: { type: "base64" as const, media_type: img.mediaType, data: img.base64 },
-              },
-            ]),
-            { type: "text", text: `Hoje é ${todayISO}. Transcreva os lançamentos.` },
-          ],
-        },
-      ],
-    });
-  } catch (err) {
-    // O erro da API não traz o conteúdo do print; ainda assim, só tipo e status no log.
-    console.error("[print-vision]", err instanceof Error ? err.name : "erro", (err as { status?: number }).status ?? "");
-    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-      return { error: "A chave da API do Claude foi recusada. Confira a ANTHROPIC_API_KEY na Vercel." };
-    }
-    if (err instanceof Anthropic.RateLimitError) {
-      return { error: "Limite de uso da API do Claude atingido. Tente de novo em alguns minutos." };
-    }
-    if (err instanceof Anthropic.APIConnectionTimeoutError) {
-      return { error: "A leitura demorou demais. Tente com menos prints por vez." };
-    }
-    if (err instanceof Anthropic.APIConnectionError) {
-      return { error: "Não consegui falar com a API do Claude. Tente de novo." };
-    }
-    if (err instanceof Anthropic.BadRequestError) {
-      return { error: "A API do Claude recusou o pedido. Confira os créditos da conta no Console da Anthropic." };
-    }
-    return { error: "Não consegui ler os prints agora. Tente de novo." };
-  }
-
-  // Qualquer outro fim (recusa, corte, saída fora do formato) não é leitura confiável.
-  if (response.stop_reason === "max_tokens") {
-    return { error: "São compras demais para uma leitura só. Envie menos prints por vez." };
-  }
-  if (response.stop_reason !== "end_turn" || !response.parsed_output) {
-    console.error("[print-vision] stop_reason:", response.stop_reason);
-    return { error: "Não consegui ler os prints. Tente de novo ou envie uma imagem mais nítida." };
-  }
+  const read = await askClaude({
+    label: "print-vision",
+    system: SYSTEM,
+    schema: outputSchema,
+    content: [
+      ...images.flatMap((img, i) => [
+        { type: "text" as const, text: `Imagem ${i + 1}:` },
+        { type: "image" as const, source: { type: "base64" as const, media_type: img.mediaType, data: img.base64 } },
+      ]),
+      { type: "text", text: `Hoje é ${todayISO}. Transcreva os lançamentos.` },
+    ],
+    messages: {
+      tooLong: "São compras demais para uma leitura só. Envie menos prints por vez.",
+      timeout: "A leitura demorou demais. Tente com menos prints por vez.",
+      unusable: "Não consegui ler os prints. Tente de novo ou envie uma imagem mais nítida.",
+    },
+  });
+  if ("error" in read) return read;
 
   return {
-    lines: response.parsed_output.lines.map((l) => ({
+    lines: read.data.lines.map((l) => ({
       image: l.image,
       dateISO: l.date,
       description: l.description,

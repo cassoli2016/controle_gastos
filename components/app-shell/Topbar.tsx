@@ -7,7 +7,7 @@ import { CommandMenu } from "./CommandMenu";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS, NAV_GROUPS } from "./NavItems";
+import { NAV_ITEMS, NAV_GROUPS, type HiddenHrefs } from "./NavItems";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { version } from "@/package.json";
 
@@ -22,11 +22,13 @@ export function Topbar({
   signOutAction,
   appName,
   searchItems,
+  hidden,
 }: {
   signOutAction: () => Promise<void>;
   appName: string;
   /** Nomes das contas ativas, para a busca rápida. */
   searchItems: string[];
+  hidden: HiddenHrefs;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -50,7 +52,7 @@ export function Topbar({
               {NAV_GROUPS.map((group) => (
                 <div key={group}>
                   <div className="px-3 pb-1 text-[11px] font-medium text-muted-foreground/80">{group}</div>
-                  {NAV_ITEMS.filter((i) => i.group === group).map(({ href, label, icon: Icon }) => {
+                  {NAV_ITEMS.filter((i) => i.group === group && !hidden.includes(i.href)).map(({ href, label, icon: Icon }) => {
                     const active = path.startsWith(href);
                     return (
                       <Link key={href} href={href} onClick={() => setOpen(false)}
@@ -95,7 +97,7 @@ export function Topbar({
         <Button variant="ghost" size="icon" aria-label="Buscar (Ctrl+K)" title="Buscar · Ctrl+K" onClick={() => setSearchOpen(true)}>
           <Search className="h-5 w-5" />
         </Button>
-        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} items={searchItems} />
+        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} items={searchItems} hidden={hidden} />
         {/* Ajustes mora aqui, não na navegação: a barra do celular já tem 8
             itens e um nono deixaria todos ilegíveis. */}
         <Button asChild variant="ghost" size="icon" aria-label="Ajustes">

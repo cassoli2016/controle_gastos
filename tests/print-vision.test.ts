@@ -2,7 +2,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { isPrintReadingEnabled, readCardPrints, sniffImageType } from "@/lib/print-vision";
+import { isClaudeEnabled } from "@/lib/claude";
+import { readCardPrints, sniffImageType } from "@/lib/print-vision";
 
 /** Faz o papel da API do Claude: o SDK de verdade roda, só a rede é local. */
 let server: Server;
@@ -88,7 +89,7 @@ describe("readCardPrints", () => {
 
   it("sem chave não chama a API", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", " ");
-    expect(isPrintReadingEnabled()).toBe(false);
+    expect(isClaudeEnabled()).toBe(false);
     expect(await readCardPrints(images, "2026-12-22")).toEqual({ error: expect.stringContaining("ANTHROPIC_API_KEY") });
     expect(received).toBeNull();
   });

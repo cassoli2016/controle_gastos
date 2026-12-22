@@ -90,9 +90,9 @@ alcança) precisa de um projeto Supabase próprio, não de um schema aqui.
   token), a leitura de comprovante por foto no bot responde que não está
   configurada, e o bot do Telegram fica calado nessa função específica. Nada
   quebra.
-- **`ANTHROPIC_API_KEY` (Lançar por print) é cobrada por uso na conta de quem
-  criou a chave.** Sem ela o botão não aparece em Cartões e o resto segue
-  igual. Para liberar o recurso numa cópia, prefira uma chave da própria pessoa.
+- **`ANTHROPIC_API_KEY` (print em Cartões e tela Análise) é cobrada por uso na conta de quem
+  criou a chave.** Sem ela os dois recursos somem da tela e o resto segue
+  igual (o PDF do Bradesco continua, não usa IA). Para liberar o recurso numa cópia, prefira uma chave da própria pessoa.
 - **Prefira um `APP_NAME` curto.** Ele aparece dentro da ilustração da tela
   de login, num texto ancorado à esquerda do cartão — um nome longo encosta
   na borda.

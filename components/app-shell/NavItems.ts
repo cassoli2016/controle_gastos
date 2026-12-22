@@ -1,4 +1,4 @@
-import { LayoutDashboard, CalendarDays, ListChecks, Tags, CreditCard, PiggyBank, ChartCandlestick, Grid3x3, Calculator } from "lucide-react";
+import { LayoutDashboard, CalendarDays, ListChecks, Tags, CreditCard, PiggyBank, ChartCandlestick, Grid3x3, Calculator, Lightbulb } from "lucide-react";
 
 /**
  * `primary` marca o que fica na barra inferior do celular. Oito itens em 390px
@@ -13,6 +13,7 @@ export const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, primary: true, group: "Dia a dia" },
   { href: "/mes", label: "Mês", icon: CalendarDays, primary: true, group: "Dia a dia" },
   { href: "/panorama", label: "Panorama", icon: Grid3x3, primary: true, group: "Dia a dia" },
+  { href: "/analise", label: "Análise", icon: Lightbulb, primary: false, group: "Dia a dia" },
   { href: "/cartoes", label: "Cartões", icon: CreditCard, primary: true, group: "Dinheiro" },
   { href: "/reservas", label: "Reservas", icon: PiggyBank, primary: true, group: "Dinheiro" },
   { href: "/investimentos", label: "Investimentos", icon: ChartCandlestick, primary: false, group: "Dinheiro" },
@@ -20,3 +21,6 @@ export const NAV_ITEMS = [
   { href: "/categorias", label: "Categorias", icon: Tags, primary: false, group: "Cadastros" },
   { href: "/calculadora", label: "Calculadora", icon: Calculator, primary: false, group: "Ferramentas" },
 ] as const satisfies readonly { href: string; label: string; icon: unknown; primary: boolean; group: NavGroup }[];
+
+/** Telas que dependem de configuração: o layout (servidor) diz quais esconder. */
+export type HiddenHrefs = readonly string[];

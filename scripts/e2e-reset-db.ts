@@ -73,6 +73,11 @@ async function main() {
     ],
   });
 
+  // Mês que vem: a Análise lê as contas fixas de lá para sugerir cortes.
+  const nextMonth = new Date(Date.UTC(nowMonth.getUTCFullYear(), nowMonth.getUTCMonth() + 1, 1));
+  const mensalE2E = await prisma.item.create({ data: { name: "MENSAL E2E", categoryId: moradia.id, dueDay: 10 } });
+  await prisma.monthlyEntry.create({ data: { itemId: mensalE2E.id, month: nextMonth, plannedAmount: 300 } });
+
   console.log(`seed ok (${E2E_MONTH}: SALÁRIO 10000 / ALUGUEL 2000; mês corrente: PAGA E2E 50 paga / ABERTA E2E 60)`);
 }
 
