@@ -18,6 +18,8 @@ import { CardRow } from "./CardRow";
 import { StatementDialog, type StatementRowView } from "./StatementDialog";
 import { PrepaymentDialog } from "./PrepaymentDialog";
 import { ImportFaturaDialog } from "./ImportFaturaDialog";
+import { PrintDialog } from "./PrintDialog";
+import { isPrintReadingEnabled } from "@/lib/print-vision";
 import { SubscriptionsDialog, type SubscriptionView } from "./SubscriptionsDialog";
 import { formatCompetencia } from "@/lib/dates";
 import { PurchaseDialog } from "../mes/PurchaseDialog";
@@ -25,6 +27,9 @@ import { getCardSpend, getDailyBudget } from "@/lib/planning";
 import { CardSpendCard } from "@/components/CardSpendCard";
 
 const TONE_BAR = { emerald: "bg-emerald-500", amber: "bg-amber-500", rose: "bg-rose-500" } as const;
+
+// Vale também para as Server Actions da tela: a leitura de prints espera a API do Claude.
+export const maxDuration = 120;
 
 export default async function CartoesPage({
   searchParams,
@@ -133,9 +138,17 @@ export default async function CartoesPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-sm font-medium text-muted-foreground">Cartões</h1>
-        <MonthNav month={month} basePath="/cartoes" />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-sm font-medium text-muted-foreground">Cartões</h1>
+          <MonthNav month={month} basePath="/cartoes" />
+        </div>
+        {isPrintReadingEnabled() && activeCards.length > 0 && (
+          <PrintDialog
+            cards={activeCards.map(({ id, name, closingDay, dueDay }) => ({ id, name, closingDay, dueDay }))}
+            defaultCardId={(activeCards.find((c) => c.isDefault) ?? activeCards[0]).id}
+          />
+        )}
       </div>
 
       {activeCards.length > 0 && <CardSpendCard spend={spend} goalPerDayCents={budget?.perDayCents ?? null} />}

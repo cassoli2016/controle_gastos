@@ -14,6 +14,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.51.0",
+    date: "2026-12-22",
+    title: "Lançar compras do cartão por print",
+    items: [
+      "Em Cartões, o botão Lançar por print lê prints da lista de compras do app do banco e monta os lançamentos para você. Dá para enviar vários de uma vez e, no computador, colar com Ctrl+V.",
+      "Nada entra sem você conferir: a lista mostra nome, data, valor, parcela e fatura, e tudo pode ser corrigido ali mesmo.",
+      "Compra que já está no app, ou que aparece em dois prints, vem desmarcada. Leitura duvidosa também, com o motivo.",
+      "Parcela em andamento é lançada só dali em diante, estorno abate a fatura e pagamento de fatura fica de fora.",
+      "As imagens são enviadas à Anthropic para leitura e não ficam salvas no app.",
+    ],
+  },
+  {
     version: "1.50.3",
     date: "2026-12-19",
     title: "Gráficos do Panorama alinhados",
