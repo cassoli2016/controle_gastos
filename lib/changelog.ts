@@ -14,6 +14,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.53.0",
+    date: "2026-12-22",
+    title: "Análise das contas com IA",
+    items: [
+      "Tela nova, Análise: um resumo de como você está, onde dá para cortar com a economia por mês de cada sugestão, e o que merece atenção.",
+      "Em Pergunte, escreva uma dúvida sobre as suas contas, como se cabe uma parcela nova, e receba a resposta com a conta que a sustenta.",
+      "Os valores são sempre calculados pelo app. O Claude escolhe o que mostrar e explica, e um texto com valor que não veio dos seus dados é descartado.",
+      "Só roda quando você toca, e nunca altera lançamentos. A última análise fica salva, com a data.",
+    ],
+  },
+  {
     version: "1.52.0",
     date: "2026-12-22",
     title: "Compras do Bradesco pelo extrato em PDF",

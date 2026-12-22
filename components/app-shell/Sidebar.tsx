@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS, NAV_GROUPS } from "./NavItems";
+import { NAV_ITEMS, NAV_GROUPS, type HiddenHrefs } from "./NavItems";
 import { version } from "@/package.json";
 
 /**
@@ -12,7 +12,7 @@ import { version } from "@/package.json";
  * leria `undefined` no cliente e, na hidratação, sobrescreveria o texto certo
  * vindo do servidor pelo valor padrão de `appName()`.
  */
-export function Sidebar({ appName }: { appName: string }) {
+export function Sidebar({ appName, hidden }: { appName: string; hidden: HiddenHrefs }) {
   const path = usePathname();
   return (
     // Menu FIXO: gruda logo abaixo do topbar (h-14) e não rola com o conteúdo.
@@ -23,7 +23,7 @@ export function Sidebar({ appName }: { appName: string }) {
             {/* O título do grupo é estrutura, não decoração: diz o que aquelas telas têm em comum. */}
             <div className="px-3 pb-1 text-[11px] font-medium text-muted-foreground/80">{group}</div>
             <div className="flex flex-col gap-0.5">
-              {NAV_ITEMS.filter((i) => i.group === group).map(({ href, label, icon: Icon }) => {
+              {NAV_ITEMS.filter((i) => i.group === group && !hidden.includes(i.href)).map(({ href, label, icon: Icon }) => {
                 const active = path.startsWith(href);
                 return (
                   <Link

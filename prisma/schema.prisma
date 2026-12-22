@@ -347,3 +347,15 @@ model PatrimonySnapshot {
   takenAt   DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// Análise das contas feita pelo Claude (tela Análise). `question` null = a
+// análise geral; preenchida = resposta a uma pergunta. O conteúdo guarda o
+// texto já com os valores do dia em que foi feita — é um retrato, não recalcula.
+model AiAnalysis {
+  id        String   @id @default(cuid())
+  question  String?
+  content   Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

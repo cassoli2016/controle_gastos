@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, CalendarDays, ListChecks, LayoutGrid, Settings, Sparkles, CornerDownLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { NAV_ITEMS } from "./NavItems";
+import { NAV_ITEMS, type HiddenHrefs } from "./NavItems";
 import { normalizeText } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
@@ -41,11 +41,13 @@ export function CommandMenu({
   open,
   onOpenChange,
   items,
+  hidden,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Nomes das contas ativas (Itens). */
   items: string[];
+  hidden: HiddenHrefs;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -76,7 +78,7 @@ export function CommandMenu({
 
   const all = useMemo<Entry[]>(() => {
     const screens: Entry[] = [
-      ...NAV_ITEMS.map((i) => ({ key: `s-${i.href}`, group: "Telas" as const, label: i.label, hint: i.group, href: i.href })),
+      ...NAV_ITEMS.filter((i) => !hidden.includes(i.href)).map((i) => ({ key: `s-${i.href}`, group: "Telas" as const, label: i.label, hint: i.group, href: i.href })),
       { key: "s-/ajustes", group: "Telas", label: "Ajustes", hint: "Segurança, dados", href: "/ajustes" },
       { key: "s-/novidades", group: "Telas", label: "Novidades", hint: "O que mudou", href: "/novidades" },
     ];
@@ -87,7 +89,7 @@ export function CommandMenu({
       href: `/itens?q=${encodeURIComponent(name)}`,
     }));
     return [...screens, ...monthEntries(), ...contas];
-  }, [items]);
+  }, [items, hidden]);
 
   const results = useMemo(() => {
     const q = normalizeText(query.trim());
